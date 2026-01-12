@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>2048 - Smooth Edition</title>
+    <style>
+        body { background-color: #2b87d1; color: white; font-family: sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; margin: 0; }
+        #header { text-align: center; margin-bottom: 20px; }
+        #score { font-size: 2rem; font-weight: bold; }
+        
+        /* 游戏棋盘 */
+        .grid { 
+            width: 340px; height: 340px; background: rgba(0, 0, 0, 0.2); 
+            padding: 10px; border-radius: 10px; display: grid;
+            grid-template-columns: repeat(4, 1fr); gap: 10px;
+            position: relative; /* 为绝对定位的方块提供参考 */
+        }
+
+        /* 底部背景层（空的格位） */
+        .grid-background-cell {
+            width: 75px; height: 75px; background: rgba(255, 255, 255, 0.1); border-radius: 5px;
+        }
+
+        /* 动态生成的数字方块 */
+        .tile { 
+            width: 75px; height: 75px; border-radius: 5px; position: absolute;
+            display: flex; align-items: center; justify-content: center; 
+            font-size: 1.5rem; font-weight: bold; 
+            transition: all 0.1s ease-in-out; /* 关键动画 */
+            z-index: 10;
+        }
+
+        /* 数字颜色逻辑同上 */
+        .tile[data-value="2"] { background: #eee4da; color: #776e65; }
+        .tile[data-value="4"] { background: #ede0c8; color: #776e65; }
+        .tile[data-value="8"] { background: #f2b179; color: white; }
+        .tile[data-value="16"] { background: #f59563; color: white; }
+        .tile[data-value="32"] { background: #f67c5f; color: white; }
+        .tile[data-value="64"] { background: #f65e3b; color: white; }
+        .tile[data-value="128"] { background: #edcf72; color: white; }
+        .tile[data-value="256"] { background: #edcc61; color: white; }
+        .tile[data-value="512"] { background: #edc850; color: white; }
+        .tile[data-value="1024"] { background: #edc53f; color: white; font-size: 1rem; }
+        .tile[data-value="2048"] { background: #edc22e; color: white; font-size: 1rem; }
+
+        .controls { margin-top: 20px; display: flex; gap: 10px; }
+        button { padding: 8px 15px; border-radius: 5px; border: 1px solid white; background: transparent; color: white; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+    <div id="header">
+        <div id="score">Score: 0</div>
+    </div>
+    <div id="grid" class="grid">
+        <div class="grid-background-cell"></div><div class="grid-background-cell"></div><div class="grid-background-cell"></div><div class="grid-background-cell"></div>
+        <div class="grid-background-cell"></div><div class="grid-background-cell"></div><div class="grid-background-cell"></div><div class="grid-background-cell"></div>
+        <div class="grid-background-cell"></div><div class="grid-background-cell"></div><div class="grid-background-cell"></div><div class="grid-background-cell"></div>
+        <div class="grid-background-cell"></div><div class="grid-background-cell"></div><div class="grid-background-cell"></div><div class="grid-background-cell"></div>
+    </div>
+    <div class="controls">
+        <button id="undoBtn">撤销 (Undo)</button>
+        <button onclick="resetGame()">重新开始</button>
+    </div>
+
+    <script>
+        let board = Array(4).fill().map(() => Array(4).fill(0));
+        let score = 0;
+        let history = [];
+
+        function resetGame() {
+            board = Array(4).fill().map(() => Array(4).fill(0));
+            score = 0;
+            history = [];
+            addRandomTile();
+            addRandomTile();
+            render();
+        }
+
+        function addRandomTile() {
+            let empty = [];
+            for(let r=0; r<4; r++) for(let c=0; c<4; c++) if(board[r][c]===0) empty.push({r,c});
+            if(empty.length > 0) {
+                let {r, c} = empty[Math.floor(Math.random()*empty.length)];
+                board[r][c] = Math.random() < 0.9 ? 2 : 4;
+            }
+        }
+
+        // 核心：死局检测
+        function isGameOver() {
+            // 1. 是否有空格
+            for(let r=0; r<4; r++) for(let c=0; c<4; c++) if(board[r][c]===0) return false;
+            // 2. 水平是否有可合并
+            for(let r=0; r<4; r++) for(let c=0; c<3; c++) if(board[r][c]===board[r][c+1]) return false;
+            // 3. 垂直是否有可合并
+            for(let c=0; c<4; c++) for(let r=0; r<3; r++) if(board[r][c]===board[r+1][c]) return false;
+            return true;
+        }
+
+        function render() {
+            const container = document.getElementById('grid');
+            // 清除旧的 tile（保留背景格）
+            const tiles = container.querySelectorAll('.tile');
+            tiles.forEach(t => t.remove());
+
+            board.forEach((row, r) => {
+                row.forEach((val, c) => {
+                    if (val !== 0) {
+                        const tile = document.createElement('div');
+                        tile.className = 'tile';
+                        tile.innerText = val;
+                        tile.setAttribute('data-value', val);
+                        // 计算坐标：(间距10 + 宽度75) * 索引 + 初始偏移10
+                        tile.style.top = (r * 85 + 10) + 'px';
+                        tile.style.left = (c * 85 + 10) + 'px';
+                        container.appendChild(tile);
+                    }
+                });
+            });
+            document.getElementById('score').innerText = `Score: ${score}`;
+            document.getElementById('undoBtn').disabled = history.length === 0;
+
+            if (isGameOver()) {
+                setTimeout(() => alert("游戏结束！无路可走。"), 300);
+            }
+        }
+
+        function slide(row) {
+            let arr = row.filter(v => v !== 0);
+            for(let i=0; i<arr.length-1; i++) {
+                if(arr[i] === arr[i+1]) {
+                    arr[i] *= 2; score += arr[i]; arr[i+1] = 0;
+                }
+            }
+            arr = arr.filter(v => v !== 0);
+            while(arr.length < 4) arr.push(0);
+            return arr;
+        }
+
+        function move(dir) {
+            const prevState = JSON.stringify({board, score});
+            let oldBoard = JSON.stringify(board);
+
+            if(dir === 'left' || dir === 'right') {
+                for(let r=0; r<4; r++) {
+                    let row = [...board[r]];
+                    if(dir === 'right') row.reverse();
+                    let newRow = slide(row);
+                    if(dir === 'right') newRow.reverse();
+                    board[r] = newRow;
+                }
+            } else {
+                for(let c=0; c<4; c++) {
+                    let col = [board[0][c], board[1][c], board[2][c], board[3][c]];
+                    if(dir === 'down') col.reverse();
+                    let newCol = slide(col);
+                    if(dir === 'down') newCol.reverse();
+                    for(let r=0; r<4; r++) board[r][c] = newCol[r];
+                }
+            }
+
+            if(oldBoard !== JSON.stringify(board)) {
+                history.push(prevState);
+                if(history.length > 20) history.shift();
+                addRandomTile();
+                render();
+            }
+        }
+
+        window.addEventListener('keydown', e => {
+            const key = e.key.toLowerCase();
+            if(['arrowup','arrowdown','arrowleft','arrowright','w','a','s','d'].includes(key)) {
+                e.preventDefault();
+                if(key==='arrowup'||key==='w') move('up');
+                if(key==='arrowdown'||key==='s') move('down');
+                if(key==='arrowleft'||key==='a') move('left');
+                if(key==='arrowright'||key==='d') move('right');
+            }
+        });
+
+        document.getElementById('undoBtn').onclick = () => {
+            if(history.length > 0) {
+                const last = JSON.parse(history.pop());
+                board = last.board; score = last.score; render();
+            }
+        };
+
+        resetGame();
+    </script>
+</body>
+</html>

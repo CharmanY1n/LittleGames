@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>视觉记忆测试 - Visual Memory</title>
+    <style>
+        body { background-color: #2b87d1; color: white; font-family: sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; margin: 0; overflow: hidden; }
+        #info { margin-bottom: 20px; text-align: center; }
+        #level-display { font-size: 1.5rem; font-weight: bold; }
+        
+        /* 游戏网格容器 */
+        .grid {
+            display: grid;
+            gap: 10px;
+            background: rgba(0, 0, 0, 0.1);
+            padding: 15px;
+            border-radius: 10px;
+        }
+
+        /* 方格基础样式 */
+        .cell {
+            width: 80px;
+            height: 80px;
+            background-color: #1a5a8a; /* 未激活的蓝色 */
+            border-radius: 5px;
+            cursor: pointer;
+            transition: transform 0.2s, background-color 0.2s;
+        }
+
+        /* 展示阶段或点击正确的样式 */
+        .cell.active {
+            background-color: white;
+            transform: rotateY(180deg);
+        }
+
+        /* 点击错误的红闪样式 */
+        .cell.wrong {
+            background-color: #243447;
+            transform: scale(0.9);
+        }
+
+        .disabled { pointer-events: none; }
+    </style>
+</head>
+<body>
+
+    <div id="info">
+        <div id="level-display">Level 1</div>
+        <p id="msg">记住白色方块的位置</p>
+    </div>
+
+    <div id="grid" class="grid"></div>
+
+    <script>
+        let level = 3; // 初始亮起数量
+        let gridSize = 3; // 初始网格大小 3x3
+        let correctIndices = [];
+        let userChoices = [];
+        let isDisplaying = false;
+
+        const gridElement = document.getElementById('grid');
+        const levelDisplay = document.getElementById('level-display');
+        const msgDisplay = document.getElementById('msg');
+
+        function initGame() {
+            // 根据等级动态调整难度
+            if (level > 5 && level <= 8) gridSize = 4;
+            if (level > 8) gridSize = 5;
+            
+            gridElement.style.gridTemplateColumns = `repeat(${gridSize}, 1fr)`;
+            createGrid();
+            setTimeout(startRound, 500);
+        }
+
+        function createGrid() {
+            gridElement.innerHTML = '';
+            for (let i = 0; i < gridSize * gridSize; i++) {
+                const cell = document.createElement('div');
+                cell.className = 'cell';
+                cell.dataset.index = i;
+                cell.onclick = () => handleCellClick(i, cell);
+                gridElement.appendChild(cell);
+            }
+        }
+
+        function startRound() {
+            isDisplaying = true;
+            correctIndices = [];
+            userChoices = [];
+            gridElement.classList.add('disabled');
+            msgDisplay.innerText = "记住这些方块...";
+
+            // 随机选取不重复的索引
+            while (correctIndices.length < level) {
+                let r = Math.floor(Math.random() * (gridSize * gridSize));
+                if (!correctIndices.includes(r)) correctIndices.push(r);
+            }
+
+            // 视觉展示
+            const cells = document.querySelectorAll('.cell');
+            correctIndices.forEach(idx => cells[idx].classList.add('active'));
+
+            // 1.5秒后隐藏，开始答题
+            setTimeout(() => {
+                cells.forEach(c => c.classList.remove('active'));
+                isDisplaying = false;
+                gridElement.classList.remove('disabled');
+                msgDisplay.innerText = "请选出刚才闪烁的方块";
+            }, 1500);
+        }
+
+        function handleCellClick(index, element) {
+            if (isDisplaying || element.classList.contains('active')) return;
+
+            if (correctIndices.includes(index)) {
+                // 点对了
+                element.classList.add('active');
+                userChoices.push(index);
+
+                if (userChoices.length === correctIndices.length) {
+                    // 这一轮过关
+                    level++;
+                    levelDisplay.innerText = `Level ${level - 2}`;
+                    msgDisplay.innerText = "太棒了！准备进入下一关...";
+                    gridElement.classList.add('disabled');
+                    setTimeout(initGame, 1000);
+                }
+            } else {
+                // 点错了
+                element.classList.add('wrong');
+                msgDisplay.innerText = "挑战结束！";
+                gridElement.classList.add('disabled');
+                
+                // 揭晓正确答案
+                const cells = document.querySelectorAll('.cell');
+                correctIndices.forEach(idx => cells[idx].classList.add('active'));
+
+                setTimeout(() => {
+                    alert(`游戏结束！你达到了第 ${level - 2} 关`);
+                    level = 3;
+                    gridSize = 3;
+                    levelDisplay.innerText = `Level 1`;
+                    initGame();
+                }, 1000);
+            }
+        }
+
+        // 启动
+        initGame();
+    </script>
+</body>
+</html>

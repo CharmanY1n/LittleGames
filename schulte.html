@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>舒尔特方格 - Schulte Grid</title>
+    <style>
+        body { background-color: #2b87d1; color: white; font-family: sans-serif; display: flex; flex-direction: column; align-items: center; margin: 0; min-height: 100vh; }
+        #header { margin-top: 30px; text-align: center; }
+        #timer { font-size: 3rem; font-weight: bold; margin-bottom: 10px; }
+        .container { display: grid; grid-template-columns: repeat(10, 1fr); gap: 6px; padding: 15px; background: rgba(0, 0, 0, 0.2); border-radius: 12px; width: 90vw; max-width: 650px; }
+        .cell { aspect-ratio: 1/1; background: white; color: #2b87d1; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 1.2rem; cursor: pointer; border-radius: 4px; transition: 0.1s; }
+        .cell:hover { transform: scale(1.05); z-index: 2; }
+        .cell.clicked { background: rgba(0,0,0,0.3); color: rgba(255,255,255,0.2); pointer-events: none; transform: scale(0.95); }
+        button { padding: 8px 20px; border-radius: 5px; border: 1px solid white; background: transparent; color: white; cursor: pointer; }
+    </style>
+</head>
+<body>
+    <div id="header">
+        <div id="timer">0.00s</div>
+        <button onclick="resetGame()">重新开始</button>
+    </div>
+    <div id="container" class="container"></div>
+
+    <script>
+        let currentNum = 0, startTime, timerId;
+        function resetGame() {
+            clearInterval(timerId);
+            currentNum = 0;
+            startTime = Date.now();
+            timerId = setInterval(() => {
+                document.getElementById('timer').innerText = ((Date.now() - startTime)/1000).toFixed(2) + 's';
+            }, 10);
+            const nums = Array.from({length: 100}, (_, i) => i.toString().padStart(2, '0'));
+            nums.sort(() => Math.random() - 0.5);
+            const container = document.getElementById('container');
+            container.innerHTML = '';
+            nums.forEach(n => {
+                const div = document.createElement('div');
+                div.className = 'cell';
+                div.innerText = n;
+                div.onmousedown = () => {
+                    if (n === currentNum.toString().padStart(2, '0')) {
+                        div.classList.add('clicked');
+                        currentNum++;
+                        if (currentNum === 100) {
+                            clearInterval(timerId);
+                            alert("完成！用时：" + document.getElementById('timer').innerText);
+                        }
+                    }
+                };
+                container.appendChild(div);
+            });
+        }
+        resetGame();
+    </script>
+</body>
+</html>
